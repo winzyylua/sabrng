@@ -20,15 +20,17 @@ local missedTrigger = false
 local lastAttemptedCode = ""
 
 local config = {
-    wordLimit = 1,
+    wordLimit = 3,
     mode = "Normal",
     logAll = true,
     triggers = { 
-        "the riddle og is :", "the riddle og is",
-        "riddle og is :", "riddle og is",
+        -- Riddle Triggers
+        "the riddle og is :", "the riddle og is", "the riddle og is:",
+        "riddle og is :", "riddle og is", "riddle og is:",
         "the riddle is:", "the riddle is :", "the riddle is...", "the riddle is", 
         "the final riddle is:", "the final riddle is...",
-        "riddle is...", "riddle is:", "riddle is", "riddle:", "riddle...", "riddle!",
+        "riddle is...", "riddle is:", "riddle is :", "riddle is", 
+        "riddle:", "riddle :", "riddle...", "riddle!",
         "use riddle...", "use riddle:"
     }
 }
@@ -479,11 +481,39 @@ twoWordBtn.MouseButton1Click:Connect(function() setMode("2-Word", twoWordBtn) en
 spamBtn.MouseButton1Click:Connect(function() setMode("Spam", spamBtn) end)
 
 -- ============================================================
--- AUTO REDEEM LOGIC
+-- AI MATH SOLVER & REDEEM LOGIC
 -- ============================================================
 local function cleanRichText(text)
     local clean = text:gsub("<[^>]+>", "")
     return clean:match("^%s*(.-)%s*$")
+end
+
+local function solveMath(str)
+    local expr = str:lower()
+    expr = expr:gsub("plus", "+")
+    expr = expr:gsub("minus", "-")
+    expr = expr:gsub("times", "*")
+    expr = expr:gsub("multiplied by", "*")
+    expr = expr:gsub("divided by", "/")
+    expr = expr:gsub("x", "*")
+    
+    local match = expr:match("[%d%+%-%*/%s%.%(%)]+")
+    if not match then return nil end
+    
+    if not match:match("%d") or not match:match("[%+%-%*/]") then return nil end
+    
+    local f, err = loadstring("return " .. match)
+    if f then
+        local success, res = pcall(f)
+        if success and type(res) == "number" then
+            if res % 1 == 0 then
+                return tostring(math.floor(res))
+            else
+                return tostring(res)
+            end
+        end
+    end
+    return nil
 end
 
 local function redeemCode(code)
@@ -594,6 +624,16 @@ local function processMessage(text, senderName)
     end
 
     if isArmed and isSenderValid and codePart ~= "" then
+        
+        local mathAns = solveMath(codePart)
+        if mathAns then
+            addLog("Math Riddle: " .. codePart, Color3.fromRGB(255, 200, 100))
+            addLog("Math Answer: " .. mathAns, Color3.fromRGB(100, 255, 150))
+            redeemCode(mathAns)
+            isArmed = false
+            return
+        end
+        
         if config.mode == "Spam" then
             for word in codePart:gmatch("%S+") do
                 if #word >= 1 and word:match("^[%w_%-]+$") then
