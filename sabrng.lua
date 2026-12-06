@@ -685,7 +685,7 @@ sendBtn.MouseButton1Click:Connect(function()
         buffer = {}
         redeemCode(final)
     else
-        addLog("Buffer kosong, gak ada yang di-send.", Color3.fromRGB(255, 100, 100))
+        addLog("The buffer is empty. Nothing was sent.", Color3.fromRGB(255, 100, 100))
     end
 end)
 
