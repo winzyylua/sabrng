@@ -1,5 +1,4 @@
 -- ============================================================
-                     -- WINZY REDEEMER --
 -- ============================================================
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -19,6 +18,7 @@ local isClosed = false
 local isArmed = false
 local missedTrigger = false
 local lastAttemptedCode = ""
+local debounce = {}
 
 local config = {
     wordLimit = 3,
@@ -490,7 +490,7 @@ local function redeemCode(code)
     processedSet[code] = true
     lastAttemptedCode = code
 
-    addLog("Attempting \"" .. code .. "\"", Color3.fromRGB(100, 200, 255))
+    addLog("Attempting: \"" .. code .. "\"", Color3.fromRGB(100, 200, 255))
 
     task.spawn(function()
         local codesGui = PlayerGui:FindFirstChild("Codes")
@@ -528,11 +528,8 @@ local function redeemCode(code)
             for _, desc in ipairs(PlayerGui:GetDescendants()) do
                 if desc:IsA("TextLabel") and desc.Visible and desc.Text ~= "" and not desc:IsDescendantOf(gui) then
                     local txt = desc.Text:lower()
-                    if txt:find("sold") or txt:find("invalid") or txt:find("failed") or txt:find("expired") or txt:find("already") then
-                        foundResult = true
-                        break
-                    elseif txt:find("you got") or txt:find("success") or txt:find("redeemed") then
-                        addLog("Success Redeem Code \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(100, 255, 150))
+                    if txt:find("you got") or txt:find("success") or txt:find("redeemed") then
+                        addLog("SUCCESS: \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(0, 255, 100))
                         foundResult = true
                         break
                     end
@@ -549,11 +546,15 @@ local function processMessage(text, senderName)
     if not text or text == "" then return end
     local cleanText = cleanRichText(text)
     if cleanText == "" then return end
+    
+    local lower = cleanText:lower()
+    if lower:find("sold out") or lower:find("invalid") or lower:find("failed") or lower:find("expired") or lower:find("already") then
+        return
+    end
+    
     if lastProcessed[cleanText] then return end
     lastProcessed[cleanText] = true
     task.delay(1, function() lastProcessed[cleanText] = nil end)
-
-    local lower = cleanText:lower()
 
     local isSenderValid = false
     if senderName then
@@ -636,12 +637,10 @@ if hookfunction then
                     local lowerText = text:lower()
                     if lowerText:find("you got") or lowerText:find("success") or lowerText:find("redeemed") then
                         if lastAttemptedCode ~= "" then
-                            addLog("Success Redeem Code \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(100, 255, 150))
+                            addLog("SUCCESS: \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(0, 255, 100))
                         else
-                            addLog("Success Redeem Code \"" .. text .. "\"", Color3.fromRGB(100, 255, 150))
+                            addLog("SUCCESS: \"" .. text .. "\"", Color3.fromRGB(0, 255, 100))
                         end
-                    elseif lowerText:find("invalid") or lowerText:find("expired") or lowerText:find("already") or lowerText:find("sold") or lowerText:find("failed") then
-                        -- Gagal diem aja
                     else
                         processMessage(text, title)
                     end
@@ -654,12 +653,10 @@ if hookfunction then
                     local lowerText = text:lower()
                     if lowerText:find("you got") or lowerText:find("success") or lowerText:find("redeemed") then
                         if lastAttemptedCode ~= "" then
-                            addLog("Success Redeem Code \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(100, 255, 150))
+                            addLog("SUCCESS: \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(0, 255, 100))
                         else
-                            addLog("Success Redeem Code \"" .. text .. "\"", Color3.fromRGB(100, 255, 150))
+                            addLog("SUCCESS: \"" .. text .. "\"", Color3.fromRGB(0, 255, 100))
                         end
-                    elseif lowerText:find("invalid") or lowerText:find("expired") or lowerText:find("already") or lowerText:find("sold") or lowerText:find("failed") then
-                        -- Gagal diem aja
                     else
                         processMessage(text, "SYS")
                     end
@@ -706,12 +703,10 @@ task.spawn(function()
                                         local lowerText = text:lower()
                                         if lowerText:find("you got") or lowerText:find("success") or lowerText:find("redeemed") then
                                             if lastAttemptedCode ~= "" then
-                                                addLog("Success Redeem Code \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(100, 255, 150))
+                                                addLog("SUCCESS: \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(0, 255, 100))
                                             else
-                                                addLog("Success Redeem Code \"" .. text .. "\"", Color3.fromRGB(100, 255, 150))
+                                                addLog("SUCCESS: \"" .. text .. "\"", Color3.fromRGB(0, 255, 100))
                                             end
-                                        elseif lowerText:find("invalid") or lowerText:find("expired") or lowerText:find("already") or lowerText:find("sold") or lowerText:find("failed") then
-                                            -- Gagal diem aja
                                         else
                                             processMessage(text, sender)
                                         end
@@ -745,12 +740,10 @@ if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
             local lowerText = text:lower()
             if lowerText:find("you got") or lowerText:find("success") or lowerText:find("redeemed") then
                 if lastAttemptedCode ~= "" then
-                    addLog("Success Redeem Code \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(100, 255, 150))
+                    addLog("SUCCESS: \"" .. lastAttemptedCode .. "\"", Color3.fromRGB(0, 255, 100))
                 else
-                    addLog("Success Redeem Code \"" .. text .. "\"", Color3.fromRGB(100, 255, 150))
+                    addLog("SUCCESS: \"" .. text .. "\"", Color3.fromRGB(0, 255, 100))
                 end
-            elseif lowerText:find("invalid") or lowerText:find("expired") or lowerText:find("already") or lowerText:find("sold") or lowerText:find("failed") then
-                -- Gagal diem aja
             else
                 processMessage(text, senderName)
             end
@@ -767,6 +760,7 @@ local function sniffUI(obj)
     if text and text ~= "" then
         local lowerText = text:lower()
         
+        if lowerText:find("sold") or lowerText:find("invalid") or lowerText:find("failed") or lowerText:find("expired") or lowerText:find("already") then return end
         if lowerText:find("your fuse") or lowerText:find("rolled") or lowerText:find("1 in") or lowerText:find("spawned!") or lowerText:find("SNAP!") or lowerText:find("Press E") then return end
         
         if lowerText:find("jumpscare") or lowerText:find("devfreez") then
