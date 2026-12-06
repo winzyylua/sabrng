@@ -76,7 +76,7 @@ title.Font = Enum.Font.GothamBold
 title.TextSize = 11
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.TextXAlignment = Enum.TextXAlignment.Left
-title.Text = "Winzyy Riddle Solver"
+title.Text = "WINZYY RIDDLE SOLVER"
 title.Parent = header
 
 local minBtn = Instance.new("TextButton")
@@ -903,4 +903,4 @@ UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
 end)
 
-addLog("Riddle Solver Loaded. Waiting For Triggers...", Color3.fromRGB(255, 100, 120))
+addLog("TT:winzyynocure/Waiting For Triggers...", CoLor3.fromRGB(255, 100, 120))
