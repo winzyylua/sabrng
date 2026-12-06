@@ -1,5 +1,5 @@
 -- ============================================================
-                   -- WINZY REDEEMER --
+                   -- WINZY REDEEMER —-
 -- ============================================================
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -190,7 +190,7 @@ Instance.new("UICorner", simulateBox).CornerRadius = UDim.new(0, 4)
 local simPad = Instance.new("UIPadding", simulateBox)
 simPad.PaddingLeft = UDim.new(0, 5)
 
--- Action Buttons (CLEAR & SEND)
+-- Action Buttons
 local actionRow = Instance.new("Frame")
 actionRow.Size = UDim2.new(1, 0, 0, 25)
 actionRow.Position = UDim2.new(0, 0, 1, -25)
@@ -581,8 +581,14 @@ local function processMessage(text, senderName)
         end
     end
 
+    -- LOG ALL FORMATTING HERE
     if isSenderValid and config.logAll then
-        addLog(cleanText, Color3.fromRGB(150, 180, 220))
+        local displaySender = senderName
+        if displaySender:lower():find("jumpscare") then displaySender = "Jumpscare" end
+        if displaySender:lower():find("devfreez") then displaySender = "devfreez" end
+        if displaySender:lower():find("sim") then displaySender = "SIM" end
+        
+        addLog(displaySender .. " : \"" .. cleanText .. "\"", Color3.fromRGB(150, 180, 220))
     end
 
     if isArmed and isSenderValid and codePart ~= "" then
@@ -615,7 +621,7 @@ local function processMessage(text, senderName)
 end
 
 -- ============================================================
--- HOOKS (Notification, Chat, & Generic Remotes)
+-- HOOKS
 -- ============================================================
 -- 1. Hook StarterGui:SetCore
 if hookfunction then
@@ -770,13 +776,23 @@ end
 local function doSimulate()
     local txt = simulateBox.Text
     if txt and txt ~= "" then
-        local lowerTxt = txt:lower()
+        local sender = "SIM"
+        local textToProcess = txt
+        
+        -- Cek apakah user ngetik "jumpscare: ..." atau "devfreez: ..."
+        local foundSender, rest = txt:match("^(%a+):%s*(.*)$")
+        if foundSender and (foundSender:lower() == "jumpscare" or foundSender:lower() == "devfreez") then
+            sender = foundSender
+            textToProcess = rest
+        end
+
+        local lowerTxt = textToProcess:lower()
         
         if lowerTxt:find(":") or lowerTxt:find("code") or lowerTxt:find("use") then
-            local triggerPart = txt
+            local triggerPart = textToProcess
             local s, e = lowerTxt:find(":")
             if s then
-                triggerPart = txt:sub(1, e):gsub("%s+$", "")
+                triggerPart = textToProcess:sub(1, e):gsub("%s+$", "")
             end
             
             local alreadyExists = false
@@ -796,9 +812,9 @@ local function doSimulate()
             isArmed = true
         end
         
-        local cleanText = cleanRichText(txt)
+        local cleanText = cleanRichText(textToProcess)
         lastProcessed[cleanText] = nil
-        processMessage(txt, "SIM")
+        processMessage(textToProcess, sender)
         
         simulateBox.Text = ""
     end
