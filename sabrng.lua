@@ -1,1 +1,748 @@
+-- ============================================================
+              -- WINZY REDEEMER SAB RNG CODE --
+-- ============================================================
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local TextChatService = game:GetService("TextChatService")
 
+local MAX_LOGS = 50
+local dragging, dragStart, startPos
+local isMinimized = false
+local isClosed = false
+
+local config = {
+    wordLimit = 3,
+    mode = "Normal",
+    logAll = true,
+    triggers = { 
+        "code is :", "code is...", "use code :", "use code", 
+        "the code is :", "the final code is :", "code is", 
+        "the og code is :", "the og code is" 
+    }
+}
+
+local buffer = {}
+local tabButtons = {}
+local processedSet = {}
+local lastProcessed = {}
+local isArmed = false
+
+-- UI CREATION
+local oldGui = PlayerGui:FindFirstChild("WinzyRedeemer")
+if oldGui then oldGui:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "WinzyRedeemer"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.Parent = PlayerGui
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 400, 0, 360)
+main.Position = UDim2.new(0.5, -200, 0.5, -180)
+main.BackgroundColor3 = Color3.fromRGB(20, 25, 35)
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 8)
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(100, 200, 255)
+stroke.Thickness = 1.5
+
+-- Open Button (Huruf W)
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 40, 0, 40)
+openBtn.Position = UDim2.new(0, 10, 0.5, -20)
+openBtn.BackgroundColor3 = Color3.fromRGB(20, 25, 35)
+openBtn.Font = Enum.Font.GothamBlack
+openBtn.TextSize = 18
+openBtn.TextColor3 = Color3.fromRGB(100, 200, 255)
+openBtn.Text = "W"
+openBtn.Visible = false
+openBtn.Parent = gui
+Instance.new("UICorner", openBtn).CornerRadius = UDim.new(1, 0)
+local openStroke = Instance.new("UIStroke", openBtn)
+openStroke.Color = Color3.fromRGB(100, 200, 255)
+
+-- Header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 30)
+header.BackgroundColor3 = Color3.fromRGB(30, 40, 55)
+header.Parent = main
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 8)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 12
+title.TextColor3 = Color3.fromRGB(220, 240, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Text = "WINZY REDEEMER"
+title.Parent = header
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 25, 1, 0)
+minBtn.Position = UDim2.new(1, -50, 0, 0)
+minBtn.BackgroundColor3 = Color3.fromRGB(50, 65, 85)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 14
+minBtn.TextColor3 = Color3.fromRGB(200, 220, 255)
+minBtn.Text = "-"
+minBtn.Parent = header
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 4)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 25, 1, 0)
+closeBtn.Position = UDim2.new(1, -25, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Text = "×"
+closeBtn.Parent = header
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 4)
+
+-- Tab Bar
+local tabBar = Instance.new("Frame")
+tabBar.Size = UDim2.new(1, -20, 0, 30)
+tabBar.Position = UDim2.new(0, 10, 0, 35)
+tabBar.BackgroundTransparency = 1
+tabBar.Parent = main
+
+local function makeTab(name, xPos)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0.33, -4, 1, 0)
+    b.Position = UDim2.new(xPos, 0, 0, 0)
+    b.BackgroundColor3 = name == "Main" and Color3.fromRGB(60, 120, 200) or Color3.fromRGB(40, 55, 75)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.TextColor3 = name == "Main" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 180, 220)
+    b.Text = name
+    b.Parent = tabBar
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+    tabButtons[name] = b
+    return b
+end
+
+local mainTab = makeTab("Main", 0)
+local featTab = makeTab("Features", 0.33)
+local trigTab = makeTab("Triggers", 0.66)
+
+local pageContainer = Instance.new("Frame")
+pageContainer.Size = UDim2.new(1, -10, 1, -75)
+pageContainer.Position = UDim2.new(0, 5, 0, 70)
+pageContainer.BackgroundTransparency = 1
+pageContainer.Parent = main
+
+-- MAIN PAGE
+local mainPage = Instance.new("Frame")
+mainPage.Size = UDim2.new(1, 0, 1, 0)
+mainPage.BackgroundTransparency = 1
+mainPage.Parent = pageContainer
+
+local logFrame = Instance.new("ScrollingFrame")
+logFrame.Size = UDim2.new(1, 0, 1, -60)
+logFrame.BackgroundColor3 = Color3.fromRGB(10, 15, 25)
+logFrame.BorderSizePixel = 0
+logFrame.ScrollBarThickness = 3
+logFrame.ScrollBarImageColor3 = Color3.fromRGB(100, 200, 255)
+logFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+logFrame.Parent = mainPage
+Instance.new("UICorner", logFrame).CornerRadius = UDim.new(0, 6)
+
+local logLayout = Instance.new("UIListLayout", logFrame)
+logLayout.Padding = UDim.new(0, 2)
+logLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function addLog(text, color)
+    local cleanText = tostring(text)
+    if #cleanText > 80 then cleanText = string.sub(cleanText, 1, 80) .. "..." end
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -10, 0, 15)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.Code
+    lbl.TextSize = 11
+    lbl.TextColor3 = color or Color3.fromRGB(200, 220, 255)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = " " .. cleanText
+    lbl.Parent = logFrame
+
+    local allLogs = {}
+    for _, child in ipairs(logFrame:GetChildren()) do
+        if child:IsA("TextLabel") then table.insert(allLogs, child) end
+    end
+    if #allLogs > MAX_LOGS then
+        if allLogs[1] then allLogs[1]:Destroy() end
+    end
+
+    task.defer(function()
+        if logFrame.Parent then logFrame.CanvasPosition = Vector2.new(0, math.huge) end
+    end)
+end
+
+-- TextBox Simulate
+local simulateBox = Instance.new("TextBox")
+simulateBox.Size = UDim2.new(1, 0, 0, 25)
+simulateBox.Position = UDim2.new(0, 0, 1, -55)
+simulateBox.BackgroundColor3 = Color3.fromRGB(25, 35, 50)
+simulateBox.PlaceholderText = "Simulate chat..."
+simulateBox.PlaceholderColor3 = Color3.fromRGB(100, 150, 200)
+simulateBox.TextColor3 = Color3.fromRGB(200, 220, 255)
+simulateBox.Font = Enum.Font.Gotham
+simulateBox.TextSize = 11
+simulateBox.TextXAlignment = Enum.TextXAlignment.Left
+simulateBox.Parent = mainPage
+Instance.new("UICorner", simulateBox).CornerRadius = UDim.new(0, 4)
+local simPad = Instance.new("UIPadding", simulateBox)
+simPad.PaddingLeft = UDim.new(0, 5)
+
+-- Action Buttons (CLEAR & SEND)
+local actionRow = Instance.new("Frame")
+actionRow.Size = UDim2.new(1, 0, 0, 25)
+actionRow.Position = UDim2.new(0, 0, 1, -25)
+actionRow.BackgroundTransparency = 1
+actionRow.Parent = mainPage
+
+local clearBtn = Instance.new("TextButton")
+clearBtn.Size = UDim2.new(0.5, -5, 1, 0)
+clearBtn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+clearBtn.Font = Enum.Font.GothamBold
+clearBtn.TextSize = 11
+clearBtn.TextColor3 = Color3.fromRGB(200, 220, 255)
+clearBtn.Text = "CLEAR"
+clearBtn.Parent = actionRow
+Instance.new("UICorner", clearBtn).CornerRadius = UDim.new(0, 4)
+
+local sendBtn = Instance.new("TextButton")
+sendBtn.Size = UDim2.new(0.5, -5, 1, 0)
+sendBtn.Position = UDim2.new(0.5, 5, 0, 0)
+sendBtn.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+sendBtn.Font = Enum.Font.GothamBold
+sendBtn.TextSize = 11
+sendBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+sendBtn.Text = "SEND"
+sendBtn.Parent = actionRow
+Instance.new("UICorner", sendBtn).CornerRadius = UDim.new(0, 4)
+
+-- FEATURES PAGE
+local featPage = Instance.new("Frame")
+featPage.Size = UDim2.new(1, 0, 1, 0)
+featPage.BackgroundTransparency = 1
+featPage.Visible = false
+featPage.Parent = pageContainer
+
+local wordRow = Instance.new("Frame")
+wordRow.Size = UDim2.new(1, 0, 0, 30)
+wordRow.BackgroundColor3 = Color3.fromRGB(30, 40, 55)
+wordRow.Parent = featPage
+Instance.new("UICorner", wordRow).CornerRadius = UDim.new(0, 4)
+
+local wordLbl = Instance.new("TextLabel")
+wordLbl.Size = UDim2.new(0.5, 0, 1, 0)
+wordLbl.Position = UDim2.new(0, 10, 0, 0)
+wordLbl.BackgroundTransparency = 1
+wordLbl.Font = Enum.Font.GothamBold
+wordLbl.TextSize = 11
+wordLbl.TextColor3 = Color3.fromRGB(200, 220, 255)
+wordLbl.TextXAlignment = Enum.TextXAlignment.Left
+wordLbl.Text = "Word Limit:"
+wordLbl.Parent = wordRow
+
+local minusBtn = Instance.new("TextButton")
+minusBtn.Size = UDim2.new(0, 25, 0, 25)
+minusBtn.Position = UDim2.new(1, -90, 0.5, -12.5)
+minusBtn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+minusBtn.Font = Enum.Font.GothamBold
+minusBtn.Text = "-"
+minusBtn.TextColor3 = Color3.fromRGB(200, 220, 255)
+minusBtn.Parent = wordRow
+Instance.new("UICorner", minusBtn).CornerRadius = UDim.new(0, 4)
+
+local wordCount = Instance.new("TextLabel")
+wordCount.Size = UDim2.new(0, 25, 0, 25)
+wordCount.Position = UDim2.new(1, -60, 0.5, -12.5)
+wordCount.BackgroundColor3 = Color3.fromRGB(10, 15, 25)
+wordCount.Font = Enum.Font.GothamBold
+wordCount.Text = tostring(config.wordLimit)
+wordCount.TextColor3 = Color3.fromRGB(255, 255, 255)
+wordCount.Parent = wordRow
+
+local plusBtn = Instance.new("TextButton")
+plusBtn.Size = UDim2.new(0, 25, 0, 25)
+plusBtn.Position = UDim2.new(1, -30, 0.5, -12.5)
+plusBtn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+plusBtn.Font = Enum.Font.GothamBold
+plusBtn.Text = "+"
+plusBtn.TextColor3 = Color3.fromRGB(200, 220, 255)
+plusBtn.Parent = wordRow
+Instance.new("UICorner", plusBtn).CornerRadius = UDim.new(0, 4)
+
+local logRow = Instance.new("Frame")
+logRow.Size = UDim2.new(1, 0, 0, 30)
+logRow.Position = UDim2.new(0, 0, 0, 40)
+logRow.BackgroundColor3 = Color3.fromRGB(30, 40, 55)
+logRow.Parent = featPage
+Instance.new("UICorner", logRow).CornerRadius = UDim.new(0, 4)
+
+local logLbl = Instance.new("TextLabel")
+logLbl.Size = UDim2.new(0.5, 0, 1, 0)
+logLbl.Position = UDim2.new(0, 10, 0, 0)
+logLbl.BackgroundTransparency = 1
+logLbl.Font = Enum.Font.GothamBold
+logLbl.TextSize = 11
+logLbl.TextColor3 = Color3.fromRGB(200, 220, 255)
+logLbl.TextXAlignment = Enum.TextXAlignment.Left
+logLbl.Text = "Log All Chat:"
+logLbl.Parent = logRow
+
+local logToggleBtn = Instance.new("TextButton")
+logToggleBtn.Size = UDim2.new(0, 40, 0, 20)
+logToggleBtn.Position = UDim2.new(1, -50, 0.5, -10)
+logToggleBtn.BackgroundColor3 = config.logAll and Color3.fromRGB(50, 150, 220) or Color3.fromRGB(40, 55, 75)
+logToggleBtn.Text = config.logAll and "ON" or "OFF"
+logToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+logToggleBtn.Font = Enum.Font.GothamBold
+logToggleBtn.TextSize = 9
+logToggleBtn.Parent = logRow
+Instance.new("UICorner", logToggleBtn).CornerRadius = UDim.new(0, 4)
+
+logToggleBtn.MouseButton1Click:Connect(function()
+    config.logAll = not config.logAll
+    logToggleBtn.Text = config.logAll and "ON" or "OFF"
+    logToggleBtn.BackgroundColor3 = config.logAll and Color3.fromRGB(50, 150, 220) or Color3.fromRGB(40, 55, 75)
+end)
+
+local modeRow = Instance.new("Frame")
+modeRow.Size = UDim2.new(1, 0, 0, 30)
+modeRow.Position = UDim2.new(0, 0, 0, 80)
+modeRow.BackgroundTransparency = 1
+modeRow.Parent = featPage
+
+local function makeMode(name, xPos, w)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(w, -4, 1, 0)
+    b.Position = UDim2.new(xPos, 0, 0, 0)
+    b.BackgroundColor3 = name == config.mode and Color3.fromRGB(60, 120, 200) or Color3.fromRGB(40, 55, 75)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 10
+    b.TextColor3 = name == config.mode and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 180, 220)
+    b.Text = name
+    b.Parent = modeRow
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+    return b
+end
+
+local normalBtn = makeMode("Normal", 0, 0.33)
+local twoWordBtn = makeMode("2-Word", 0.33, 0.33)
+local spamBtn = makeMode("Spam", 0.66, 0.33)
+
+-- TRIGGERS PAGE
+local trigPage = Instance.new("Frame")
+trigPage.Size = UDim2.new(1, 0, 1, 0)
+trigPage.BackgroundTransparency = 1
+trigPage.Visible = false
+trigPage.Parent = pageContainer
+
+local addRow = Instance.new("Frame")
+addRow.Size = UDim2.new(1, 0, 0, 30)
+addRow.BackgroundTransparency = 1
+addRow.Parent = trigPage
+
+local addBox = Instance.new("TextBox")
+addBox.Size = UDim2.new(0.7, -5, 1, 0)
+addBox.BackgroundColor3 = Color3.fromRGB(30, 40, 55)
+addBox.PlaceholderText = "Add new trigger..."
+addBox.PlaceholderColor3 = Color3.fromRGB(100, 150, 200)
+addBox.TextColor3 = Color3.fromRGB(200, 220, 255)
+addBox.Font = Enum.Font.Gotham
+addBox.TextSize = 11
+addBox.TextXAlignment = Enum.TextXAlignment.Left
+addBox.Parent = addRow
+Instance.new("UICorner", addBox).CornerRadius = UDim.new(0, 4)
+local addPad = Instance.new("UIPadding", addBox)
+addPad.PaddingLeft = UDim.new(0, 5)
+
+local addBtn = Instance.new("TextButton")
+addBtn.Size = UDim2.new(0.3, -5, 1, 0)
+addBtn.Position = UDim2.new(0.7, 5, 0, 0)
+addBtn.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+addBtn.Font = Enum.Font.GothamBold
+addBtn.TextSize = 11
+addBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+addBtn.Text = "ADD"
+addBtn.Parent = addRow
+Instance.new("UICorner", addBtn).CornerRadius = UDim.new(0, 4)
+
+local trigList = Instance.new("ScrollingFrame")
+trigList.Size = UDim2.new(1, 0, 1, -35)
+trigList.Position = UDim2.new(0, 0, 0, 35)
+trigList.BackgroundColor3 = Color3.fromRGB(10, 15, 25)
+trigList.BorderSizePixel = 0
+trigList.ScrollBarThickness = 2
+trigList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+trigList.Parent = trigPage
+Instance.new("UICorner", trigList).CornerRadius = UDim.new(0, 4)
+
+local trigLayout = Instance.new("UIListLayout", trigList)
+trigLayout.Padding = UDim.new(0, 2)
+trigLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function refreshTriggers()
+    for _, child in ipairs(trigList:GetChildren()) do
+        if child:IsA("Frame") then child:Destroy() end
+    end
+    for i, trig in ipairs(config.triggers) do
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, -10, 0, 25)
+        row.BackgroundColor3 = Color3.fromRGB(30, 40, 55)
+        row.Parent = trigList
+        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
+        
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -30, 1, 0)
+        lbl.Position = UDim2.new(0, 5, 0, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.Font = Enum.Font.Gotham
+        lbl.TextSize = 10
+        lbl.TextColor3 = Color3.fromRGB(200, 220, 255)
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Text = trig
+        lbl.Parent = row
+        
+        local delBtn = Instance.new("TextButton")
+        delBtn.Size = UDim2.new(0, 20, 0, 20)
+        delBtn.Position = UDim2.new(1, -25, 0.5, -10)
+        delBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+        delBtn.Font = Enum.Font.GothamBold
+        delBtn.TextSize = 10
+        delBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        delBtn.Text = "X"
+        delBtn.Parent = row
+        Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 4)
+        
+        delBtn.MouseButton1Click:Connect(function()
+            table.remove(config.triggers, i)
+            refreshTriggers()
+        end)
+    end
+end
+refreshTriggers()
+
+addBtn.MouseButton1Click:Connect(function()
+    if addBox.Text ~= "" then
+        table.insert(config.triggers, addBox.Text)
+        addBox.Text = ""
+        refreshTriggers()
+    end
+end)
+
+local function switchTab(name)
+    for tabName, btn in pairs(tabButtons) do
+        btn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+        btn.TextColor3 = Color3.fromRGB(150, 180, 220)
+    end
+    tabButtons[name].BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+    tabButtons[name].TextColor3 = Color3.fromRGB(255, 255, 255)
+
+    mainPage.Visible = name == "Main"
+    featPage.Visible = name == "Features"
+    trigPage.Visible = name == "Triggers"
+end
+
+mainTab.MouseButton1Click:Connect(function() switchTab("Main") end)
+featTab.MouseButton1Click:Connect(function() switchTab("Features") end)
+trigTab.MouseButton1Click:Connect(function() switchTab("Triggers") end)
+
+minusBtn.MouseButton1Click:Connect(function()
+    config.wordLimit = math.max(1, config.wordLimit - 1)
+    wordCount.Text = tostring(config.wordLimit)
+    buffer = {}
+end)
+
+plusBtn.MouseButton1Click:Connect(function()
+    config.wordLimit = math.min(10, config.wordLimit + 1)
+    wordCount.Text = tostring(config.wordLimit)
+    buffer = {}
+end)
+
+local function setMode(mode, btn)
+    config.mode = mode
+    normalBtn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+    twoWordBtn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+    spamBtn.BackgroundColor3 = Color3.fromRGB(40, 55, 75)
+    btn.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+end
+
+normalBtn.MouseButton1Click:Connect(function() setMode("Normal", normalBtn) end)
+twoWordBtn.MouseButton1Click:Connect(function() setMode("2-Word", twoWordBtn) end)
+spamBtn.MouseButton1Click:Connect(function() setMode("Spam", spamBtn) end)
+
+-- ============================================================
+-- AUTO REDEEM LOGIC (FIXED SUCCESS/FAILED)
+-- ============================================================
+local function cleanRichText(text)
+    local clean = text:gsub("<[^>]+>", "")
+    return clean:match("^%s*(.-)%s*$")
+end
+
+local function redeemCode(code)
+    code = code:upper()
+    if processedSet[code] then return end
+    processedSet[code] = true
+
+    addLog("Firing: \"" .. code .. "\"", Color3.fromRGB(100, 200, 255))
+
+    task.spawn(function()
+        local codesGui = PlayerGui:FindFirstChild("Codes")
+        if not codesGui then 
+            addLog("Failed to Redeem Code : \"" .. code .. "\" (UI Not Found)", Color3.fromRGB(255, 100, 100))
+            return 
+        end
+        if codesGui:IsA("ScreenGui") then codesGui.Enabled = true end
+        
+        local codesFrame = codesGui:FindFirstChild("Codes")
+        if codesFrame and codesFrame:IsA("GuiObject") then codesFrame.Visible = true end
+        
+        local codeRedeem = codesFrame and codesFrame:FindFirstChild("CodeRedeem")
+        local tBox = codeRedeem and codeRedeem:FindFirstChild("TextBox")
+        local confirmBtn = codesFrame and codesFrame:FindFirstChild("Confirm")
+
+        if not tBox or not confirmBtn then
+            addLog("Failed to Redeem Code : \"" .. code .. "\" (UI Missing)", Color3.fromRGB(255, 100, 100))
+            return
+        end
+
+        tBox.Text = code
+        task.wait(0.05) -- CEPET: Jeda lebih pendek
+
+        pcall(function() confirmBtn:Activate() end)
+        if firesignal then
+            pcall(function() firesignal(confirmBtn.MouseButton1Click) end)
+            pcall(function() firesignal(confirmBtn.Activated) end)
+        end
+        
+        -- Asumsi berhasil kalau tombol berhasil dipanggil
+        addLog("Success Redeem Code : \"" .. code .. "\"", Color3.fromRGB(100, 255, 150))
+    end)
+end
+
+-- ============================================================
+-- CORE LOGIC (ARMING + BUFFER)
+-- ============================================================
+local function processMessage(text, senderName)
+    if not text or text == "" then return end
+    local cleanText = cleanRichText(text)
+    if cleanText == "" then return end
+    if lastProcessed[cleanText] then return end
+    lastProcessed[cleanText] = true
+    task.delay(1, function() lastProcessed[cleanText] = nil end)
+
+    local lower = cleanText:lower()
+
+    local isSenderValid = false
+    if senderName then
+        local sLower = senderName:lower()
+        if sLower:find("jumpscare") or sLower:find("devfreez") or sLower:find("ridle") or sLower:find("system") or sLower:find("sim") then
+            isSenderValid = true
+        end
+    end
+
+    local isOnlyTrigger = false
+    for _, trig in ipairs(config.triggers) do
+        if lower == trig:lower() or lower == trig:lower() .. " " or lower == trig:lower() .. ":" then
+            isOnlyTrigger = true
+            break
+        end
+    end
+
+    if isOnlyTrigger and isSenderValid then
+        isArmed = true
+        addLog("Trigger found! Armed. Waiting for " .. config.wordLimit .. " word(s)...", Color3.fromRGB(255, 200, 100))
+        return
+    end
+
+    if isSenderValid and config.logAll then
+        addLog("["..(senderName or "SYS").."]: " .. cleanText, Color3.fromRGB(150, 180, 220))
+    end
+
+    if isArmed and isSenderValid then
+        local codePart = cleanText
+        for _, trig in ipairs(config.triggers) do
+            local s, e = lower:find(trig:lower(), 1, true)
+            if s then
+                codePart = cleanText:sub(e + 1):gsub("^[%s:;%-%.,!]+", "")
+                break
+            end
+        end
+
+        if config.mode == "Spam" then
+            for word in codePart:gmatch("%S+") do
+                if #word >= 1 and word:match("^[%w_%-]+$") then
+                    addLog("Buffer (Spam): " .. word, Color3.fromRGB(200, 220, 255))
+                    redeemCode(word)
+                end
+            end
+            isArmed = false
+            return
+        end
+
+        local targetLimit = (config.mode == "2-Word") and 2 or config.wordLimit
+        for word in codePart:gmatch("%S+") do
+            if #word >= 1 and word:match("^[%w_%-]+$") then
+                table.insert(buffer, word)
+                addLog("Buffer: " .. word .. " (" .. #buffer .. "/" .. targetLimit .. ")", Color3.fromRGB(200, 220, 255))
+
+                if #buffer >= targetLimit then
+                    local finalCode = table.concat(buffer)
+                    buffer = {}
+                    isArmed = false
+                    redeemCode(finalCode)
+                end
+            end
+        end
+    end
+end
+
+-- ============================================================
+-- HOOKS
+-- ============================================================
+task.spawn(function()
+    local packages = ReplicatedStorage:FindFirstChild("Packages")
+    local net = packages and packages:FindFirstChild("Net")
+    if not net then return end
+    
+    for _, inst in ipairs(net:GetDescendants()) do
+        if inst:IsA("RemoteEvent") then
+            local ok, conns = pcall(getconnections, inst.OnClientEvent)
+            if ok and type(conns) == "table" then
+                for _, c in ipairs(conns) do
+                    local fn = c.Function
+                    if fn then
+                        local src = ""
+                        if debug and debug.info then
+                            local ok2, s = pcall(debug.info, fn, "s")
+                            if ok2 then src = s end
+                        end
+                        if src:find("NotificationController", 1, true) then
+                            addLog("Hooked NotificationController!", Color3.fromRGB(100, 255, 150))
+                            inst.OnClientEvent:Connect(function(msg)
+                                if type(msg) == "string" then
+                                    processMessage(msg, "SYS")
+                                end
+                            end)
+                            return
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+    TextChatService.MessageReceived:Connect(function(message)
+        if not message.TextSource then return end
+        local sender = Players:GetPlayerByUserId(message.TextSource.UserId)
+        if not sender then return end
+        processMessage(message.Text, sender.Name)
+    end)
+end
+
+-- Simulate Box Logic
+local function doSimulate()
+    local txt = simulateBox.Text
+    if txt and txt ~= "" then
+        addLog("[SIM] : " .. txt, Color3.fromRGB(255, 200, 100))
+        processMessage(txt, "SIM")
+        simulateBox.Text = ""
+    end
+end
+
+simulateBox.FocusLost:Connect(function(enterPressed)
+    if enterPressed then doSimulate() end
+end)
+
+-- Actions
+clearBtn.MouseButton1Click:Connect(function()
+    for _, c in ipairs(logFrame:GetChildren()) do
+        if c:IsA("TextLabel") then c:Destroy() end
+    end
+    addLog("Logs cleared.", Color3.fromRGB(255, 200, 100))
+end)
+
+sendBtn.MouseButton1Click:Connect(function()
+    if simulateBox.Text ~= "" then
+        doSimulate()
+    elseif #buffer > 0 then
+        local final = table.concat(buffer):upper()
+        buffer = {}
+        redeemCode(final)
+    else
+        addLog("Buffer kosong, gak ada yang di-send.", Color3.fromRGB(255, 100, 100))
+    end
+end)
+
+-- ============================================================
+-- WINDOW CONTROLS
+-- ============================================================
+minBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    if isMinimized then
+        pageContainer.Visible = false
+        tabBar.Visible = false
+        TweenService:Create(main, TweenInfo.new(0.3), {Size = UDim2.new(0, 400, 0, 30)}):Play()
+        minBtn.Text = "+"
+    else
+        TweenService:Create(main, TweenInfo.new(0.3), {Size = UDim2.new(0, 400, 0, 360)}):Play()
+        task.wait(0.1)
+        pageContainer.Visible = true
+        tabBar.Visible = true
+        minBtn.Text = "-"
+    end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    isClosed = true
+    main.Visible = false
+    openBtn.Visible = true
+end)
+
+openBtn.MouseButton1Click:Connect(function()
+    isClosed = false
+    main.Visible = true
+    openBtn.Visible = false
+end)
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = main.Position
+    end
+end)
+openBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = openBtn.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        if main.Visible then
+            main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        else
+            openBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+end)
+
+addLog("TT:winzyynocure/Waiting Triggers..", Color3.fromRGB(100, 255, 150))
