@@ -39,11 +39,11 @@ local processedSet = {}
 local lastProcessed = {}
 
 -- UI CREATION
-local oldGui = PlayerGui:FindFirstChild("NegativeRiddleSolver")
+local oldGui = PlayerGui:FindFirstChild("WinzyRiddleSolver")
 if oldGui then oldGui:Destroy() end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "NegativeRiddleSolver"
+gui.Name = "WinzyRiddleSolver"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 999
 gui.Parent = PlayerGui
@@ -479,7 +479,7 @@ twoWordBtn.MouseButton1Click:Connect(function() setMode("2-Word", twoWordBtn) en
 spamBtn.MouseButton1Click:Connect(function() setMode("Spam", spamBtn) end)
 
 -- ============================================================
--- AUTO REDEEM LOGIC (NO MATH SOLVER)
+-- AUTO REDEEM LOGIC
 -- ============================================================
 local function cleanRichText(text)
     local clean = text:gsub("<[^>]+>", "")
@@ -903,4 +903,4 @@ UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
 end)
 
-addLog("TT:winzyynocure/Waiting For Triggers...", CoLor3.fromRGB(255, 100, 120))
+addLog("TT:winzyynocure/Waiting For Triggers...", Color3.fromRGB(100, 255, 150))
