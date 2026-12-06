@@ -74,7 +74,7 @@ title.Font = Enum.Font.GothamBold
 title.TextSize = 11
 title.TextColor3 = Color3.fromRGB(220, 240, 255)
 title.TextXAlignment = Enum.TextXAlignment.Left
-title.Text = "WINZY REDEEMER"
+title.Text = "WINZYY REDEEMER"
 title.Parent = header
 
 local minBtn = Instance.new("TextButton")
