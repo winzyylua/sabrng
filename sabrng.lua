@@ -53,7 +53,7 @@ local stroke = Instance.new("UIStroke", main)
 stroke.Color = Color3.fromRGB(100, 200, 255)
 stroke.Thickness = 1.5
 
--- Open Button (Huruf W)
+-- Open Button
 local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.new(0, 40, 0, 40)
 openBtn.Position = UDim2.new(0, 10, 0.5, -20)
@@ -61,7 +61,7 @@ openBtn.BackgroundColor3 = Color3.fromRGB(20, 25, 35)
 openBtn.Font = Enum.Font.GothamBlack
 openBtn.TextSize = 18
 openBtn.TextColor3 = Color3.fromRGB(100, 200, 255)
-openBtn.Text = "W"
+openBtn.Text = "🦅"
 openBtn.Visible = false
 openBtn.Parent = gui
 Instance.new("UICorner", openBtn).CornerRadius = UDim.new(1, 0)
