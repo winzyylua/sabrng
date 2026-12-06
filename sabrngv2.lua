@@ -1,5 +1,5 @@
 -- ============================================================
--- WINZY REDEEMER — V24 FINAL (Generic Remote Hook)
+                   -- WINZY REDEEMER --
 -- ============================================================
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -70,7 +70,7 @@ title.Font = Enum.Font.GothamBold
 title.TextSize = 12
 title.TextColor3 = Color3.fromRGB(220, 240, 255)
 title.TextXAlignment = Enum.TextXAlignment.Left
-title.Text = "WINZY REDEEMER V24"
+title.Text = "WINZY REDEEMER"
 title.Parent = header
 
 local minBtn = Instance.new("TextButton")
